@@ -1,26 +1,49 @@
 import { blobURL } from './db';
 
 // Where each category sits on the outfit board (percent of a 3:4 board), flat-lay style.
-const BASE = {
-  top: { left: 28, top: 4, w: 44, h: 38, z: 3 },
-  dress: { left: 26, top: 4, w: 48, h: 70, z: 3 },
-  bottom: { left: 30, top: 40, w: 40, h: 40, z: 2 },
-  shoes: { left: 32, top: 80, w: 36, h: 17, z: 2 },
-  accessory: { left: 76, top: 6, w: 22, h: 24, z: 4 },
-};
-const WITH_OUTER = {
-  outerwear: { left: 3, top: 5, w: 46, h: 52, z: 1 },
-  top: { left: 46, top: 4, w: 44, h: 38, z: 3 },
-  dress: { left: 44, top: 4, w: 48, h: 70, z: 3 },
-  bottom: { left: 46, top: 40, w: 40, h: 40, z: 2 },
-  shoes: { left: 8, top: 78, w: 34, h: 18, z: 2 },
-  accessory: { left: 8, top: 59, w: 26, h: 18, z: 4 },
-};
+const box = (left, top, w, h, z) => ({ left, top, w, h, z });
+
+/** Layout for the categories present. Jackets/suits go in a left column; shirt, tie and trousers on the right. */
+export function getLayout(cats) {
+  const has = (c) => cats.includes(c);
+  const primary = has('suit') ? 'suit' : has('blazer') ? 'blazer' : has('outerwear') ? 'outerwear' : null;
+  if (!primary) {
+    return {
+      top: box(28, 4, 44, 38, 3),
+      tie: box(44, 10, 12, 32, 4),
+      dress: box(26, 4, 48, 70, 3),
+      bottom: box(30, 40, 40, 40, 2),
+      shoes: box(32, 80, 36, 17, 2),
+      hat: box(3, 4, 24, 18, 4),
+      accessory: box(76, 6, 22, 24, 4),
+    };
+  }
+  const L = {
+    [primary]: primary === 'suit' ? box(3, 4, 46, 74, 1) : box(3, 6, 46, 52, 1),
+    top: box(50, 4, 42, 36, 3),
+    tie: box(64, 8, 14, 32, 4),
+    dress: box(48, 4, 46, 70, 3),
+    bottom: box(50, 40, 40, 40, 2),
+    accessory: box(80, 42, 18, 16, 4),
+  };
+  // A coat worn over a suit or blazer peeks out behind it.
+  if (primary !== 'outerwear' && has('outerwear')) L.outerwear = box(0, 0, 38, 46, 0);
+  if (primary === 'suit' && has('blazer')) L.blazer = box(1, 2, 38, 46, 0);
+  if (primary === 'suit') {
+    L.shoes = box(54, 46, 36, 18, 2);
+    L.hat = box(56, 68, 32, 22, 4);
+    L.accessory = box(58, 88, 28, 11, 4);
+  } else {
+    L.shoes = box(6, 78, 34, 18, 2);
+    L.hat = box(56, 81, 20, 16, 4);
+  }
+  return L;
+}
 
 export function OutfitBoard({ items = [], onSlot, small }) {
   const byCat = {};
   for (const it of items) if (it && !byCat[it.category]) byCat[it.category] = it;
-  const layout = byCat.outerwear ? WITH_OUTER : BASE;
+  const layout = getLayout(Object.keys(byCat));
   return (
     <div className={'board' + (small ? ' board-small' : '')}>
       {Object.entries(byCat).map(([c, it]) => {

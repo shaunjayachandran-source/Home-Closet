@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import { describe, dayConditions } from './weather';
-import { suggestOutfits, weatherNote, FORMALITY } from './suggest';
+import { suggestOutfits, weatherNote, FORMALITY, styleOf, STYLE_WORDS } from './suggest';
 import { Chips, OutfitBoard, Empty } from './components';
+import { AiIdeas, RateLook } from './AiPanels';
 
-export default function Today({ items, plans, outfits, settings, weather, weatherErr, onWear, onEditInStudio, goCloset }) {
+export default function Today({ items, plans, outfits, settings, weather, weatherErr, health, onWear, onEditInStudio, goCloset }) {
   const [formality, setFormality] = useState('casual');
+  const [rating, setRating] = useState(false);
   const [seed, setSeed] = useState(0);
   const mine = items.filter((i) => i.owner === settings.activePerson);
   const byId = Object.fromEntries(items.map((i) => [i.id, i]));
@@ -26,7 +28,9 @@ export default function Today({ items, plans, outfits, settings, weather, weathe
           <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
           <h1>Today</h1>
         </div>
+        {health.claude && <button className="btn" onClick={() => setRating(true)}>📸 Rate my look</button>}
       </header>
+      {rating && <RateLook cond={cond} onClose={() => setRating(false)} />}
 
       <div className="weather-card">
         {weather ? (
@@ -71,6 +75,18 @@ export default function Today({ items, plans, outfits, settings, weather, weathe
         <button className="btn ghost" onClick={() => setSeed((s) => s + 1)}>↻ Shuffle</button>
       </div>
       <Chips options={FORMALITY} value={formality} onChange={setFormality} />
+      {health.claude && mine.length >= 3 && (
+        <AiIdeas
+          items={mine}
+          cond={cond}
+          formality={formality}
+          occasion={todaysPlans[0]?.title}
+          style={STYLE_WORDS[styleOf(settings, settings.activePerson)]}
+          onWear={onWear}
+          onTweak={onEditInStudio}
+        />
+      )}
+      {health.claude && mine.length >= 3 && <p className="tiny muted">Quick picks (no AI):</p>}
 
       {mine.length < 3 ? (
         <Empty>

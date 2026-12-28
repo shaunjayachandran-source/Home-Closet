@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { put, del, uid, blobURL } from './db';
-import { CATEGORIES, FORMALITY } from './suggest';
+import { FORMALITY, catOne, categoriesFor, styleOf } from './suggest';
 import { Chips, Sheet, Thumb, OutfitBoard, Empty } from './components';
 
-const catOne = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.one]));
 
 export default function Studio({ items, outfits, settings, reload, draft, setDraft, onWear }) {
   const mine = items.filter((i) => i.owner === settings.activePerson);
+  const CATS = categoriesFor(styleOf(settings, settings.activePerson));
   const byId = Object.fromEntries(items.map((i) => [i.id, i]));
   const [picking, setPicking] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -14,10 +14,18 @@ export default function Studio({ items, outfits, settings, reload, draft, setDra
 
   const current = (draft?.itemIds || []).map((id) => byId[id]).filter(Boolean);
 
+  // Pieces that can't be worn together: a dress replaces top/bottom/suit; a suit replaces trousers and a blazer.
+  const CLASH = {
+    dress: ['top', 'bottom', 'suit', 'tie'],
+    suit: ['bottom', 'dress', 'blazer'],
+    top: ['dress'],
+    bottom: ['dress', 'suit'],
+    blazer: ['suit'],
+    tie: ['dress'],
+  };
   function choose(cat, item) {
-    let ids = current.filter((i) => i.category !== cat).map((i) => i.id);
-    if (cat === 'dress') ids = current.filter((i) => !['top', 'bottom', 'dress'].includes(i.category)).map((i) => i.id);
-    if (cat === 'top' || cat === 'bottom') ids = ids.filter((id) => byId[id]?.category !== 'dress');
+    const drop = new Set([cat, ...(item ? CLASH[cat] || [] : [])]);
+    const ids = current.filter((i) => !drop.has(i.category)).map((i) => i.id);
     if (item) ids.push(item.id);
     setDraft({ ...draft, itemIds: ids });
     setPicking(null);
@@ -41,12 +49,12 @@ export default function Studio({ items, outfits, settings, reload, draft, setDra
         <>
           <OutfitBoard items={current} onSlot={setPicking} />
           <div className="slotbar">
-            {CATEGORIES.map((c) => {
+            {CATS.map((c) => {
               const it = current.find((i) => i.category === c.id);
               return (
                 <button key={c.id} className={'slot' + (it ? ' filled' : '')} onClick={() => setPicking(c.id)}>
                   {it ? <img src={blobURL(it.image)} alt="" /> : <span>+</span>}
-                  <small>{c.id === 'dress' ? 'Dress' : c.label.replace(/s$/, '').replace('Accessorie', 'Extra')}</small>
+                  <small>{{ dress: 'Dress', accessory: 'Extra', outerwear: 'Coat', blazer: 'Blazer', shoes: 'Shoes' }[c.id] || c.label.replace(/s$/, '')}</small>
                 </button>
               );
             })}

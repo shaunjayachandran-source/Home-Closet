@@ -1,8 +1,11 @@
 import { useRef, useState } from 'react';
 import { exportBackup, importBackup } from './db';
+import { STYLES, styleOf } from './suggest';
+import { Chips } from './components';
 
-export default function More({ settings, setSettings, items, outfits, wears, reload }) {
+export default function More({ settings, setSettings, items, outfits, wears, reload, health }) {
   const [name, setName] = useState('');
+  const [newStyle, setNewStyle] = useState('neutral');
   const [msg, setMsg] = useState('');
   const file = useRef();
   const byId = Object.fromEntries(items.map((i) => [i.id, i]));
@@ -10,7 +13,7 @@ export default function More({ settings, setSettings, items, outfits, wears, rel
   function addPerson() {
     const n = name.trim();
     if (!n || settings.people.includes(n)) return;
-    setSettings({ ...settings, people: [...settings.people, n] });
+    setSettings({ ...settings, people: [...settings.people, n], profiles: { ...(settings.profiles || {}), [n]: newStyle } });
     setName('');
   }
   function renamePerson(old) {
@@ -19,6 +22,7 @@ export default function More({ settings, setSettings, items, outfits, wears, rel
     setSettings({
       ...settings,
       people: settings.people.map((p) => (p === old ? n : p)),
+      profiles: Object.fromEntries(Object.entries(settings.profiles || {}).map(([k, v]) => [k === old ? n : k, v])),
       activePerson: settings.activePerson === old ? n : settings.activePerson,
       renamed: { from: old, to: n },
     });
@@ -54,18 +58,27 @@ export default function More({ settings, setSettings, items, outfits, wears, rel
       <header className="screen-head"><h1>More</h1></header>
 
       <h2 className="section-title">Family closets</h2>
-      <p className="muted">Each person gets their own closet. Switch whose closet you're viewing with the name at the top.</p>
-      <ul className="list">
+      <p className="muted">Each person gets their own closet. Their style sets which categories they see (Man / boy adds suits, blazers, ties and hats; Gender-neutral shows everything).</p>
+      <div className="people">
         {settings.people.map((p) => (
-          <li key={p}>
-            <span>{p}</span>
-            <button className="btn ghost" onClick={() => renamePerson(p)}>Rename</button>
-          </li>
+          <div key={p} className="person-card">
+            <div className="row space">
+              <b>{p}</b>
+              <button className="btn ghost" onClick={() => renamePerson(p)}>Rename</button>
+            </div>
+            <Chips
+              options={Object.keys(STYLES)}
+              labels={STYLES}
+              value={styleOf(settings, p)}
+              onChange={(v) => setSettings({ ...settings, profiles: { ...(settings.profiles || {}), [p]: v } })}
+            />
+          </div>
         ))}
-      </ul>
-      <div className="row">
-        <input className="input grow" placeholder="Add a person" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addPerson()} />
-        <button className="btn" onClick={addPerson}>Add</button>
+      </div>
+      <div className="person-card">
+        <input className="input" placeholder="Add a person" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addPerson()} />
+        <Chips options={Object.keys(STYLES)} labels={STYLES} value={newStyle} onChange={setNewStyle} />
+        <button className="btn wide" onClick={addPerson} disabled={!name.trim()}>Add person</button>
       </div>
 
       <h2 className="section-title">Wear stats — {settings.activePerson}</h2>
@@ -89,6 +102,21 @@ export default function More({ settings, setSettings, items, outfits, wears, rel
             ))}
           </ul>
         </>
+      )}
+
+      <h2 className="section-title">AI & maps</h2>
+      <ul className="list">
+        <li><span>Claude (ideas, Rate my look, fit check)</span><span className={health.claude ? 'ok' : 'muted'}>{health.claude ? 'On' : 'Off'}</span></li>
+        <li><span>Google Street View</span><span className={health.maps ? 'ok' : 'muted'}>{health.maps ? 'On' : 'Off'}</span></li>
+      </ul>
+      {health.passcode && (
+        <>
+          <label className="field-label">Passcode (keeps strangers from using your AI credits)</label>
+          <input className="input" type="password" autoComplete="off" value={settings.passcode || ''} onChange={(e) => setSettings({ ...settings, passcode: e.target.value })} placeholder="Enter the family passcode" />
+        </>
+      )}
+      {(!health.claude || !health.maps) && (
+        <p className="tiny muted">Switch these on in Vercel → Project → Settings → Environment Variables: ANTHROPIC_API_KEY, GOOGLE_MAPS_KEY and APP_PASSCODE, then redeploy.</p>
       )}
 
       <h2 className="section-title">Backup</h2>
