@@ -1,19 +1,18 @@
 import { useRef, useState } from 'react';
 import { put, del, uid, blobURL } from './db';
 import { processPhoto, COLORS } from './image';
-import { CATEGORIES, FORMALITY, WARMTH } from './suggest';
+import { FORMALITY, WARMTH, catOne, catLabel, categoriesFor, styleOf } from './suggest';
 import { Chips, Sheet, Thumb, Empty } from './components';
 
-const catLabel = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.label]));
-const catOne = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.one]));
 
 export default function Closet({ items, settings, reload }) {
   const [cat, setCat] = useState('all');
   const [editing, setEditing] = useState(null);
   const [adding, setAdding] = useState(false);
   const mine = items.filter((i) => i.owner === settings.activePerson);
+  const CATS = categoriesFor(styleOf(settings, settings.activePerson));
   const shown = cat === 'all' ? mine : mine.filter((i) => i.category === cat);
-  const counts = Object.fromEntries(CATEGORIES.map((c) => [c.id, mine.filter((i) => i.category === c.id).length]));
+  const counts = Object.fromEntries(CATS.map((c) => [c.id, mine.filter((i) => i.category === c.id).length]));
 
   return (
     <section>
@@ -24,10 +23,10 @@ export default function Closet({ items, settings, reload }) {
         </button>
       </header>
       <Chips
-        options={['all', ...CATEGORIES.map((c) => c.id)]}
+        options={['all', ...CATS.map((c) => c.id)]}
         value={cat}
         onChange={setCat}
-        labels={{ all: `All ${mine.length}`, ...Object.fromEntries(CATEGORIES.map((c) => [c.id, `${c.label} ${counts[c.id]}`])) }}
+        labels={{ all: `All ${mine.length}`, ...Object.fromEntries(CATS.map((c) => [c.id, `${c.label} ${counts[c.id]}`])) }}
       />
       {shown.length ? (
         <div className="grid">
@@ -50,6 +49,7 @@ export default function Closet({ items, settings, reload }) {
 }
 
 function AddItems({ settings, onClose, reload, defaultCat }) {
+  const CATS = categoriesFor(styleOf(settings, settings.activePerson));
   const [category, setCategory] = useState(defaultCat);
   const [removeBg, setRemoveBg] = useState(true);
   const [status, setStatus] = useState('');
@@ -70,7 +70,7 @@ function AddItems({ settings, onClose, reload, defaultCat }) {
         category,
         color: res.color || 'grey',
         warmth: category === 'outerwear' ? 3 : 2,
-        formality: 'casual',
+        formality: { suit: 'formal', tie: 'formal', blazer: 'smart' }[category] || 'casual',
         owner: settings.activePerson,
         image: res.blob,
         bgRemoved: res.bgRemoved,
@@ -91,7 +91,7 @@ function AddItems({ settings, onClose, reload, defaultCat }) {
   return (
     <Sheet title="Add clothes" onClose={busy ? () => {} : onClose}>
       <label className="field-label">What are you adding?</label>
-      <Chips options={CATEGORIES.map((c) => c.id)} value={category} onChange={setCategory} labels={catOne} />
+      <Chips options={CATS.map((c) => c.id)} value={category} onChange={setCategory} labels={catOne} />
       <label className="toggle">
         <input type="checkbox" checked={removeBg} onChange={(e) => setRemoveBg(e.target.checked)} />
         Cut out the background automatically
@@ -119,6 +119,8 @@ function AddItems({ settings, onClose, reload, defaultCat }) {
 }
 
 function ItemEditor({ item, settings, onClose, reload }) {
+  const catIds = categoriesFor(styleOf(settings, item.owner)).map((c) => c.id);
+  if (!catIds.includes(item.category)) catIds.push(item.category);
   const [it, setIt] = useState(item);
   const set = (k, v) => setIt((x) => ({ ...x, [k]: v }));
   async function save() {
@@ -140,7 +142,7 @@ function ItemEditor({ item, settings, onClose, reload }) {
       <label className="field-label">Name</label>
       <input className="input" placeholder="e.g. Navy quarter-zip" value={it.name} onChange={(e) => set('name', e.target.value)} />
       <label className="field-label">Category</label>
-      <Chips options={CATEGORIES.map((c) => c.id)} value={it.category} onChange={(v) => set('category', v)} labels={catOne} />
+      <Chips options={catIds} value={it.category} onChange={(v) => set('category', v)} labels={catOne} />
       <label className="field-label">Main colour</label>
       <div className="swatches">
         {Object.entries(COLORS).map(([name, [r, g, b]]) => (

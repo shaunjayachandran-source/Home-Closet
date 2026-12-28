@@ -26,7 +26,7 @@ export async function del(store, id) {
 
 // ---------- Settings (small, so localStorage is fine) ----------
 const SETTINGS_KEY = 'home-closet-settings';
-export const defaultSettings = { people: ['Me'], activePerson: 'Me', home: null };
+export const defaultSettings = { people: ['Me'], activePerson: 'Me', home: null, passcode: '', icsUrl: '' };
 export function loadSettings() {
   try {
     return { ...defaultSettings, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
@@ -57,6 +57,9 @@ export async function exportBackup() {
   data.items = await Promise.all(
     data.items.map(async (it) => ({ ...it, image: it.image ? await blobToDataURL(it.image) : null }))
   );
+  data.plans = await Promise.all(
+    data.plans.map(async (p) => ({ ...p, placePhoto: p.placePhoto ? await blobToDataURL(p.placePhoto) : null }))
+  );
   return new Blob([JSON.stringify(data)], { type: 'application/json' });
 }
 
@@ -66,6 +69,9 @@ export async function importBackup(file) {
     for (const row of data[s] || []) {
       if (s === 'items' && typeof row.image === 'string') {
         row.image = await (await fetch(row.image)).blob();
+      }
+      if (s === 'plans' && typeof row.placePhoto === 'string') {
+        row.placePhoto = await (await fetch(row.placePhoto)).blob();
       }
       await put(s, row);
     }

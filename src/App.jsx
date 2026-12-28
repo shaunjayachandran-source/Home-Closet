@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { all, put, uid, loadSettings, saveSettings } from './db';
 import { getPosition, getWeather } from './weather';
+import { getHealth } from './ai';
 import Today from './Today';
 import Closet from './Closet';
 import Studio from './Studio';
@@ -26,6 +27,7 @@ export default function App() {
   const [weatherErr, setWeatherErr] = useState('');
   const [draft, setDraft] = useState({ itemIds: [] });
   const [toast, setToast] = useState('');
+  const [health, setHealth] = useState({ claude: false, maps: false });
 
   const reload = useCallback(async (resetSettings) => {
     const [i, o, p, w] = await Promise.all([all('items'), all('outfits'), all('plans'), all('wears')]);
@@ -39,6 +41,7 @@ export default function App() {
   useEffect(() => {
     reload();
     navigator.storage?.persist?.();
+    getHealth().then(setHealth);
     getPosition()
       .then(getWeather)
       .then(setWeather)
@@ -74,7 +77,7 @@ export default function App() {
     flash('Logged as worn today ✓');
   }
 
-  const common = { items, outfits, plans, wears, settings, reload, weather };
+  const common = { items, outfits, plans, wears, settings, reload, weather, health };
 
   return (
     <div className="app">
@@ -110,7 +113,7 @@ export default function App() {
         )}
         {tab === 'closet' && <Closet {...common} />}
         {tab === 'studio' && <Studio {...common} draft={draft} setDraft={setDraft} onWear={onWear} />}
-        {tab === 'plans' && <Plans {...common} />}
+        {tab === 'plans' && <Plans {...common} setSettings={setSettings} />}
         {tab === 'more' && <More {...common} setSettings={setSettings} />}
       </main>
       {toast && <div className="toast">{toast}</div>}
